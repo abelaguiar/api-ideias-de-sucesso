@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: ideias-db
+    environment:
+      POSTGRES_DB: ideiasdesucesso
+      POSTGRES_USER: ${DB_USER:-ideias}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-ideias123}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      # Mapeado para 5433 no host para evitar conflito com outros PostgreSQL locais.
+      # O app acessa o banco internamente via "db:5432".
+      - "${DB_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-ideias} -d ideiasdesucesso"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    container_name: ideias-app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/ideiasdesucesso
+      SPRING_DATASOURCE_USERNAME: ${DB_USER:-ideias}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-ideias123}
+      JWT_SECRET: ${JWT_SECRET:-mude-este-secret-em-producao-min-32-bytes}
+    ports:
+      - "8080:8080"
+    restart: on-failure
+
+volumes:
+  postgres_data:
